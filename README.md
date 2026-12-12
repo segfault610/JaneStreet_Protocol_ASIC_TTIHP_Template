@@ -1,42 +1,80 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# Polyglot: a chip that learns protocols
 
-# Tiny Tapeout Verilog Project Template
+Polyglot is an entry for the [Jane Street x Tiny Tapeout protocol emulator competition](https://blog.janestreet.com/protocol-emulator-asic-competition/).
+It speaks UART, SPI, I2C, CAN, USB and Ethernet. **None of them is built into the chip.** Each protocol is a small text file that is loaded after
+power-up. A protocol that nobody asked for yet needs a new text file, not a new chip.
 
-- [Read the documentation for project](docs/info.md)
+![Architecture](docs/img/architecture.svg)
 
-## What is Tiny Tapeout?
+Eight tiny processors, called lanes, run one program each. An instruction can wait for an exact clock cycle, so the pins change
+exactly on time. New here? Read [Start here](docs/start-here.md).
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+## What it can do
 
-To learn more and get started, visit https://tinytapeout.com.
+| Protocol | Programs | Speed | Simulation | FPGA |
+|---|---|---|---|---|
+| UART | send, receive | up to 3 Mbaud | yes | yes |
+| SPI | controller (modes 0-3), device | 5 MHz, 3 MHz | yes | yes |
+| I2C | controller, memory device | 375 kHz | yes | yes |
+| CAN 2.0A | send, receive | 500 kbit/s | yes | yes |
+| USB low speed | device (a keyboard) | 1.5 Mbit/s | yes | no |
+| Ethernet 10BASE-T | send, receive | 10 Mbit/s | yes | yes |
+| WS2812 LEDs | send | 833 kbit/s | yes | no |
 
-## Set up your Verilog project
+"FPGA" means: on real hardware at 60 MHz, with lanes talking to each other. No external device has been connected yet.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+This is a whole UART transmitter:
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+```
+next:   pull tsr             ; wait for a byte from the computer
+        pin  p0=0 @t         ; start bit      (@t = exactly at the next tick)
+        out  8 @t            ; 8 data bits, lowest first
+        pin  p0=1 @t         ; stop bit
+        jmp  next
+```
 
-## Enable GitHub actions to build the results page
+## Why it is different
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+* **Deadlines.** `@t` waits for the tick. If a program is too slow, the chip reports it. A timing mistake can not hide.
+* **One simple rule recovers every clock**, from UART to the Manchester code of Ethernet: only the first edge after a tick counts.
+* **CRC, bit stuffing and line codes are settings**, not fixed protocols. So a lane answers USB requests alone, without a fast processor next to it.
+* **Lanes work together.** Two programs make a bridge between two protocols, with no computer involved.
 
-## Resources
+[More about these ideas](docs/architecture.md#four-ideas-that-make-it-different)
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+## Try it
 
-## What next?
+```
+pip install -r test/requirements.txt            # Python 3.11 or 3.12, and Icarus Verilog
+make -C tb unit                                 # one test per block
+make -C tb/system COCOTB_TEST_FILTER=uart       # the whole chip speaks UART
+python3 tools/pgasm.py programs/uart_tx.pga     # assemble a program
+```
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+## Documentation
+
+| Page | What is in it |
+|---|---|
+| [Start here](docs/start-here.md) | first steps, SystemVerilog for Verilog readers, word list |
+| [Architecture](docs/architecture.md) | the big picture and the main ideas |
+| Blocks | [timebase](docs/blocks/timebase.md), [bit path](docs/blocks/bitpath.md), [lane](docs/blocks/lane.md), [queues](docs/blocks/queues.md), [memories](docs/blocks/sram.md), [pin map](docs/blocks/pinmux.md), [host port](docs/blocks/host.md), [top level](docs/blocks/top.md) |
+| [Instruction set](docs/isa.md) | every instruction and its encoding |
+| [Programs](docs/programs.md) | the protocols, and how to write your own |
+| [Verification](docs/verification.md) | how it is tested, and what is not tested |
+| [Layout](docs/physical-design.md) | from RTL to the drawing of the chip |
+| [FPGA](docs/fpga.md) | the prototype on real hardware |
+| [Credits](docs/credits.md) | AI use, files from others, tools |
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| `rtl` | the chip, in SystemVerilog |
+| `programs` | protocol programs |
+| `tools` | assembler, host driver, reference model |
+| `tb` | tests: `unit`, `lane`, `formal`, `system` |
+| `fpga` | FPGA prototype |
+| `src` | layout settings |
+| `docs` | documentation, pictures in `docs/img` |
+
+License: Apache-2.0
