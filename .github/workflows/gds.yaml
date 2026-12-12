@@ -1,8 +1,13 @@
 name: gds
 
 on:
-  push:
+  # Takes hours, so it is started by hand: Actions > gds > Run workflow
   workflow_dispatch:
+
+# A newer run stops the older one
+concurrency:
+  group: gds-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   gds:
@@ -36,6 +41,8 @@ jobs:
 
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
+        with:
+          test-dir: tb/system
 
   viewer:
     needs: gds

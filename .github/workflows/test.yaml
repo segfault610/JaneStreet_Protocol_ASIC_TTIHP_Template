@@ -1,6 +1,20 @@
 name: test
 on: [push, workflow_dispatch]
 jobs:
+  blocks:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - name: One testbench per block
+        run: make -C tb unit
+      - name: Processor against its model
+        run: make -C tb lane
+      - name: Proofs
+        run: make -C tb formal
+      - name: Do the testbenches notice bugs?
+        run: python3 tb/lane/mutate.py
+
   test:
     runs-on: ubuntu-26.04
     steps:
@@ -25,7 +39,7 @@ jobs:
 
       - name: Run tests
         run: |
-          cd test
+          cd tb/system
           make clean
           make
           # make will return success even if the tests fail, so check results.xml for failed tests
@@ -34,7 +48,7 @@ jobs:
       - name: Test Summary
         uses: test-summary/action@v2.6
         with:
-          paths: "test/results.xml"
+          paths: "tb/system/results.xml"
         if: always()
 
       - name: upload waveform and test results
@@ -43,6 +57,5 @@ jobs:
         with:
           name: test-results
           path: |
-            test/tb.fst
-            test/results.xml
-            test/output/*
+            tb/system/tb.fst
+            tb/system/results.xml
