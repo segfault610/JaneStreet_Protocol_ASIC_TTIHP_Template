@@ -1,0 +1,9 @@
+/* Device-tree overlay: asks Linux on the board to load polyglot.rbf into the FPGA. No reboot needed. */
+/dts-v1/;
+/plugin/;
+
+&base_fpga_region {
+	firmware-name = "polyglot.rbf";
+	fpga-bridges = <&fpga_bridge0 &fpga_bridge1 &fpga_bridge2 &fpga_bridge3>;
+	ranges;
+};
