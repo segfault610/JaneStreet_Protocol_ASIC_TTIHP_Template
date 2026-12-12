@@ -1,7 +1,11 @@
 name: gds
 
 on:
-  # Takes hours, so it is started by hand: Actions > gds > Run workflow
+  push:
+    # Every push with code in it. Pushes that only change documentation are skipped.
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 # A newer run stops the older one
