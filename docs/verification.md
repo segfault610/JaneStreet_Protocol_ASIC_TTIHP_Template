@@ -12,7 +12,7 @@ that work in different ways.
 | Mutation check | 21 bugs are put into the RTL, one at a time; the lockstep test must find each one | `python3 tb/lane/mutate.py` |
 | Proofs | the solver checks **all** inputs, not only the ones we thought of | `make -C tb formal` |
 | System tests | the whole chip against models of real devices | `make -C tb system` |
-| Gate level | the same system tests on the netlist after layout | GitHub action, or `GATES=yes make -C tb/system` |
+| Gate level | the same 11 system tests on the gates after layout, all pass | GitHub action, or `GATES=yes make -C tb/system` |
 | FPGA | all lanes at 60 MHz on real hardware | [FPGA](fpga.md) |
 
 ## System tests

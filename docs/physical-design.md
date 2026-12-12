@@ -30,24 +30,46 @@ Two lessons:
 * **A large block in the middle is a wall.** Every wire between left and right had to go around it.
 * **Do not stop the router too early.** Its first three passes hardly improve anything. The fourth one removed 90 percent of the conflicts.
 
-One idea did not work. Clock gating (one gate instead of a multiplexer at every flip-flop) saved 27,500 square micrometres of logic, but needed
+One idea did not work. Clock gating (one gate instead of a multiplexer at groups of flip-flops) saved 27,500 square micrometres of logic, but needed
 38,500 more for clock buffers. It was taken out again.
 
-## Status
+## The second problem: speed
 
-These results are from the last complete run on a PC. That run still had clock gating in it.
+At first the chip was too slow in the worst case (low voltage and hot): 3.6 ns were missing. The tools did not see it before the end. The reason was a wrong number. The process file says how much
+capacitance a wire has, but it ignores the wires next to it. We measured the real values from 23,000 finished wires of this design:
+
+| Layer | Process file (pF per um) | Measured |
+|---|---|---|
+| Metal2 | 0.00009 | 0.00015 |
+| Metal3 | 0.00009 | 0.00021 |
+| Metal4 | 0.00009 | 0.00015 |
+
+With the measured values (`LAYERS_RC` in `src/config.json`) the estimate agrees with the final result within 0.1 ns. Then a repair step after the wires are planned
+(`RUN_POST_GRT_RESIZER_TIMING`) made the few slow cells stronger.
+
+## Result
 
 | Check | Result |
 |---|---|
 | Routing conflicts | 0 |
+| Antenna violations | 0 |
 | Layout equals netlist (LVS) | yes |
-| Hold time, all corners | met |
-| 60 MHz, typical (1.20 V, 25 C) | met, 4.0 ns to spare |
-| 60 MHz, slow (1.08 V, 125 C) | **not met**, 3.6 ns missing |
-| Tiny Tapeout precheck | not finished yet |
+| 60 MHz, slow (1.08 V, 125 C) | met, 0.10 ns to spare |
+| 60 MHz, typical (1.20 V, 25 C) | met, 6.2 ns to spare |
+| 60 MHz, fast (1.32 V, -40 C) | met, 9.8 ns to spare |
+| Hold time, all corners | met, at least 0.08 ns to spare |
+| Tiny Tapeout precheck | all 10 checks pass |
+| System tests on the gates of this layout | 11 of 11 pass |
 
-The slow paths come from weak buffers that drive too many cells. `MAX_TRANSITION_CONSTRAINT` and `PL_RESIZER_SETUP_SLACK_MARGIN` in `src/config.json` are there to fix
-that. The next complete run will show if they do.
+| Number | Value |
+|---|---|
+| Cells (without filler) | 31,447 |
+| Cell area / memory area | 0.442 / 0.305 square millimetres |
+| Wire length | 1.95 metres |
+| Estimated power | 15 mW |
+
+These are results of a run on a PC. The GitHub action runs the same steps. 131 signals switch more slowly than our own limit of 1.5 ns in the slow corner, and 4 cells drive
+a little more load than recommended. The timing above already includes this.
 
 ## A false alarm, checked
 
