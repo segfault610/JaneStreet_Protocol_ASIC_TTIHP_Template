@@ -1,0 +1,12 @@
+[options]
+mode bmc
+depth 24
+[engines]
+smtbmc boolector
+[script]
+read -formal -sv -DPG_GENERIC_SRAM pg_sram.sv pg_queues.sv fv_queues.sv
+prep -flatten -top fv_queues
+[files]
+../../rtl/pg_sram.sv
+../../rtl/pg_queues.sv
+fv_queues.sv

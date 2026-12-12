@@ -1,0 +1,11 @@
+[options]
+mode prove
+depth 6
+[engines]
+smtbmc
+[script]
+read -formal -sv pg_timebase.sv fv_timebase.sv
+prep -flatten -top fv_timebase
+[files]
+../../rtl/pg_timebase.sv
+fv_timebase.sv
