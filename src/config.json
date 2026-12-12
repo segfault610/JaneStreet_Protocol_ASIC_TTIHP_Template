@@ -22,17 +22,30 @@
   "SIGNOFF_SDC_FILE": "dir::polyglot.sdc",
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
   "RUN_LINTER": 1,
   "//": "Smallest of the recipes. The default of this process (DELAY 4) makes the logic 37 percent larger, and the wires do not fit.",
   "SYNTH_STRATEGY": "AREA 2",
-  "//": "Signals must switch within 1 ns (the library allows 2.5 ns), and paths get 1.5 ns of reserve before routing: real wires are",
-  "//": "longer than the estimate. Without this the slow corner (1.08 V, 125 C) missed 60 MHz by 3.6 ns.",
-  "MAX_TRANSITION_CONSTRAINT": 1.0,
-  "PL_RESIZER_SETUP_SLACK_MARGIN": 1.5,
+  "//": "Real wires have 1.6 to 2 times more capacitance than the process file says, because it ignores the wires next to them. These",
+  "//": "values (pF and kOhm per um) were fitted to 23,000 routed wires of this design. Without them the tools do not see slow paths.",
+  "LAYERS_RC": {
+    "*": {
+      "Metal1": { "res": 8.44e-4, "cap": 1.45e-4 },
+      "Metal2": { "res": 5.15e-4, "cap": 1.55e-4 },
+      "Metal3": { "res": 5.15e-4, "cap": 2.05e-4 },
+      "Metal4": { "res": 5.15e-4, "cap": 1.50e-4 }
+    }
+  },
+  "//": "Signals must switch within 1.5 ns (the library allows 2.5 ns), and paths get 0.5 ns of reserve before routing.",
+  "MAX_TRANSITION_CONSTRAINT": 1.5,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 0.5,
+  "//": "Repair the timing once more when the wires are planned. The step before that guesses the wires and misses slow paths of 1.5 ns.",
+  "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "RUN_POST_GRT_RESIZER_TIMING": 1,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.3,
 
   "LINTER_INCLUDE_PDK_MODELS": 1,
 
