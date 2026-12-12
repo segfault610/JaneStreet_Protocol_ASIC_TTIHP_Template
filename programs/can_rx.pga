@@ -1,0 +1,50 @@
+; CAN 2.0 receiver for standard frames, 500 kbit/s. Acknowledges good frames.
+;   I0 = RXD   P0 = TXD of the transceiver
+; Queue out: identifier bits 10..3 | identifier 2..0, RTR, IDE, r0, length 3..2 | length |
+;            data bytes | status (0 good, 1 CRC or stuffing error)
+.equ BIT 120
+
+        cfg  period, BIT
+        cfg  bits, MSB + STUFF_SAME + 5
+        cfg  poly, 0x4CD1
+        pin  p0=1
+        dir  p0=1
+start:  cfg  phase, BIT*3/4          ; sample at 75 % of the bit
+        cfg  edge, SYNC_FALL + (9<<2)
+        sync
+free:   jmp  idle, ready             ; first wait for a free bus
+        jmp  free
+ready:  wait fall, i0, sync
+        clr  path+crc0+flags
+        in   1 @t                    ; start bit
+        in   8 @t
+        push rsr
+        in   8 @t
+        push rsr
+        in   2 @t
+        mov  r0, rsr
+        andi r0, 15                  ; length
+        push r0
+        jmp  z, crc
+        cmpi r0, 8
+        jmp  c, data
+        ldi  r0, 8                   ; 9..15 also mean 8 bytes
+data:   in   8 @t
+        push rsr
+        djnz r0, data
+crc:    in   15 @t
+        in   0 @t                    ; a stuffed bit may still follow
+        ldi  r2, 1
+        mov  r1, crcl                ; CRC over data + CRC is 0
+        jmp  nz, bad
+        jmp  stufferr, bad
+        ldi  r2, 0
+        in   1, i0, raw @t           ; delimiter, sampled at 75 %
+        cfg  edge, 0                 ; do not sync on our own edge
+        cfg  phase, BIT/4 - 8        ; 8 cycles for the instructions in between
+        sync
+        pin  p0=0 @t                 ; acknowledge for one bit
+        pin  p0=1 @t
+bad:    push r2
+        irq
+        jmp  start

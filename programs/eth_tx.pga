@@ -1,0 +1,77 @@
+; 10BASE-T Ethernet transmitter (needs a 60 MHz clock: one bit is 6 cycles).
+;   P0 = TD+   P1 = TD-
+; Queue in: length low, length high, then the frame (addresses, type, data; at least 2 bytes).
+; Then set event flag 0: the frame starts. Only do this when the whole frame is queued, or when the
+; rest surely arrives in time: the line needs 1.25 MB/s and cannot wait.
+; The lane adds preamble, start delimiter, CRC-32 and end pulse, keeps the gap between frames,
+; and sends the link pulse every 16 ms while there is nothing to send.
+;
+; Manchester code: the first half of a bit is the inverted bit, the second half is the opposite.
+.equ LINK 16                 ; link pulse interval in ms
+
+        cfg  period, 3       ; one tick = half a bit
+        cfg  bits, DIFF
+        cfg  poly, 0xEDB88320
+        pin  p0=0 p1=0
+        dir  p0=1 p1=1
+
+; ---- nothing to send: count 1 ms steps (3 cycles per turn), then a 100 ns link pulse
+rest:   sync period          ; from here on no deadline has to be met
+        ldi  r2, LINK
+ms:     ldi  r3, 0x20
+        ldih r3, 0x4E        ; 20000 turns of 3 cycles
+turn:   jmp  txempty, empty
+        jmp  frame
+empty:  djnz r3, turn
+        djnz r2, ms
+        pin  p0=1 @t
+        nop  @t
+        pin  p0=0 @t
+        jmp  rest
+
+; ---- a frame
+frame:  pull r0
+        pull r0, high
+        subi r0, 1
+        pull tsr
+        wait event, 0        ; the host says: go
+        ldi  r1, 31
+pre:    out  1, one, raw, inv @t      ; preamble 10 10 10 ...
+        tog  p0+p1 @t
+        out  1, zero, raw, inv @t
+        tog  p0+p1 @t
+        djnz r1, pre
+        out  1, one, raw, inv @t      ; ... 11 = the frame starts
+        tog  p0+p1 @t
+        out  1, one, raw, inv @t
+        clr  crc1
+        tog  p0+p1 @t
+        ldi  r1, 8
+
+; all bytes but the last; the next byte is fetched between the halves of the last bit
+bit:    out  1, tsr, inv @t
+        djnz r1, more
+        pull tsr, busy
+        tog  p0+p1 @t
+        ldi  r1, 8
+        djnz r0, bit
+last:   out  1, tsr, inv @t
+        tog  p0+p1 @t
+        djnz r1, last
+        ldi  r1, 32
+fcs:    out  1, crc @t                ; the CRC goes out inverted: two inversions = none
+        tog  p0+p1 @t
+        djnz r1, fcs
+
+        pin  p0=1 p1=0 @t             ; end pulse, 300 ns high
+        ldi  r1, 5
+tail:   nop  @t
+        djnz r1, tail
+        pin  p0=0 p1=0 @t
+        ldi  r1, 200                  ; 9.6 us gap
+gap:    nop  @t
+        djnz r1, gap
+        jmp  rest
+
+more:   tog  p0+p1 @t
+        jmp  bit

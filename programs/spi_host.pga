@@ -1,0 +1,24 @@
+; SPI host (controller), all four modes, most significant bit first.
+;   CK = SCK   P0 = MOSI   P1 = CS_n   I0 = MISO
+; Queue in:  count, then "count" bytes to send.   Queue out: "count" received bytes.
+.equ CPOL 0
+.equ CPHA 0
+.equ HALF 6                  ; clock cycles per half SCK period (6 = 5 MHz at 60 MHz)
+
+        cfg  period, HALF
+        cfg  bits, MSB
+        pin  p0=0 p1=1 side CPOL
+        dir  p0=1 p1=1
+start:  pull r1              ; how many bytes
+        pin  p1=0 @t         ; select
+byte:   pull tsr
+        ldi  r0, 8
+bit:    out  1 @t side CPOL^CPHA         ; new data bit on one clock edge
+        in   1 @t side 1-(CPOL^CPHA)     ; take the answer on the other edge
+        djnz r0, bit
+        push rsr
+        djnz r1, byte
+        nop  @t side CPOL    ; clock back to rest
+        pin  p1=1 @t         ; release
+        nop  @t
+        jmp  start

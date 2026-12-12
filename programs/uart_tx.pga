@@ -1,0 +1,14 @@
+; UART transmitter, 8 data bits, no parity, 1 stop bit.
+;   P0 = TX          queue in: the bytes to send
+.equ PERIOD 520          ; clock cycles per bit: 60 MHz / 115200 = 520.83
+.equ FRAC   213          ; the .83, in 1/256 cycles
+
+        cfg  period, PERIOD
+        cfg  frac, FRAC
+        pin  p0=1            ; the line rests at 1
+        dir  p0=1
+next:   pull tsr             ; wait for a byte
+        pin  p0=0 @t         ; start bit
+        out  8 @t            ; 8 data bits, lowest first
+        pin  p0=1 @t         ; stop bit
+        jmp  next

@@ -1,0 +1,37 @@
+; SPI target (device), mode 0, most significant bit first. SCK up to 3 MHz.
+;   I0 = CS_n   I1 = SCK   I2 = MOSI   P0 = MISO (released while not selected)
+; Queue in: answers, one byte per byte of the transfer (0xFF when there is none).
+; Queue out: the received bytes. The interrupt is raised at the end of each transfer.
+        cfg  bits, MSB
+        ldi  r0, 0
+rest:   dir  p0=0
+        wait fall, i0
+        dir  p0=1
+        cmpi r0, 8                   ; an answer was prepared but not used last time?
+        jmp  nz, fresh
+        swp  r3, r2
+        andi r3, 1
+        jmp  nz, fresh               ; no, that was only the filler
+        mov  tsr, r2
+        jmp  shift
+fresh:  call load
+shift:  out  1                       ; the bit changes while the clock is low
+low:    jmp  i0, done                ; CS went up
+        jmp  !i1, low
+        in   1, i2
+        djnz r0, up
+        push rsr
+        call load                    ; the next answer is ready before the clock falls
+up:     jmp  i0, done
+        jmp  i1, up
+        jmp  shift
+done:   irq
+        jmp  rest
+; ---- next answer into TSR, and into r2 in case this transfer ends here
+load:   ldi  r0, 8
+        ldi  r2, 0xFF
+        ldih r2, 1                   ; mark it as filler
+        jmp  txempty, none
+        pull r2
+none:   mov  tsr, r2
+        ret

@@ -1,0 +1,16 @@
+; WS2812 ("NeoPixel") LED strip. One wire, no clock: a 1 is high for 2/3 of a bit, a 0 for 1/3.
+;   P0 = data        queue in: green, red, blue for each LED
+; Keep the queue filled: a pause of more than 50 us means "end of the picture".
+.equ THIRD 24            ; a third of a bit: 0.4 us at 60 MHz
+
+        cfg  period, THIRD
+        cfg  bits, MSB
+        pin  p0=0
+        dir  p0=1
+byte:   pull tsr
+        ldi  r0, 8
+bit:    pin  p0=1 @t     ; first third: always high
+        out  1 @t        ; second third: the bit itself
+        pin  p0=0 @t     ; last third: always low
+        djnz r0, bit
+        jmp  byte

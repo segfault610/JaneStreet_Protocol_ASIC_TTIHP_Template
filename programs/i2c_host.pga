@@ -1,0 +1,59 @@
+; I2C controller. Open-drain pins, supports clock stretching.
+;   P0 = SDA out   CK = SCL out   I0 = SDA in   I1 = SCL in
+; Queue in, one step per byte:
+;   1 START (also repeated START)     2 STOP
+;   3 write: the next byte is sent;   queue out: 0 = acknowledged, 1 = not
+;   4 read a byte, answer ACK         5 read a byte, answer NACK;   queue out: the byte
+; A step takes 4 ticks per bit, so PERIOD = clock / (4 * bit rate).
+.equ PERIOD 160              ; 60 MHz / (4 * 160) = 94 kHz (use 40 for 375 kHz)
+
+        cfg  period, PERIOD
+        cfg  bits, MSB
+        pin  p0=1 side 1     ; both lines released
+        dir  p0=1
+next:   pull r0
+        djnz r0, not1
+; ---- START: SDA falls while SCL is high
+        pin  p0=1 @t
+        nop  @t side 1
+        wait high, i1 @t
+        pin  p0=0 @t
+        nop  @t side 0
+        jmp  next
+not1:   djnz r0, not2
+; ---- STOP: SDA rises while SCL is high
+        pin  p0=0 @t
+        nop  @t side 1
+        wait high, i1 @t
+        pin  p0=1 @t
+        nop  @t
+        jmp  next
+not2:   djnz r0, read
+; ---- WRITE
+        pull tsr
+        ldi  r1, 8
+wbit:   out  1 @t
+        call clock
+        djnz r1, wbit
+        pin  p0=1 @t         ; release SDA: the target answers
+        call clock
+        mov  r2, rsr
+        andi r2, 1           ; last bit that was read = acknowledge
+        push r2
+        jmp  next
+; ---- READ: r0 is 1 (ACK) or 2 (NACK)
+read:   ldi  r1, 8
+rbit:   pin  p0=1 @t
+        call clock
+        djnz r1, rbit
+        push rsr
+        subi r0, 1           ; ACK = 0, NACK = 1
+        mov  outs, r0 @t
+        call clock
+        jmp  next
+; ---- one clock pulse; reads SDA while SCL is high
+clock:  nop  @t side 1
+        wait high, i1 @t     ; the target may hold SCL low for longer
+        in   1, i0
+        nop  @t side 0
+        ret

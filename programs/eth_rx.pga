@@ -1,0 +1,39 @@
+; 10BASE-T Ethernet receiver (needs a 60 MHz clock: one bit is 6 cycles).
+;   I0 = RD, from a differential receiver
+; Queue out: the bytes of the frame with its CRC, then one status byte (0 good, 1 bad CRC).
+; After the status byte the lane raises its interrupt.
+;
+; Every bit has an edge in its middle. The timebase locks to it (sync on both edges); the edges
+; between two bits are ignored by the "one sync per tick" rule. The sample point, 4 cycles after
+; the middle of one bit, is the first half of the next bit: the inverted bit.
+;
+; Two edges can be seen 5 to 7 cycles apart, so at most 4 instructions fit between two samples.
+        cfg  period, 6
+        cfg  phase, 4
+        cfg  edge, SYNC_BOTH + (2<<2)  ; idle = 2 ticks without an edge
+        cfg  poly, 0xEDB88320
+hunt:   in   1, i0, raw, inv @t
+        mov  r0, rsr
+        cmpi r0, 0xD5                  ; end of the preamble
+        jmp  nz, hunt
+        clr  crc1+flags
+byte:   in   3, i0, inv @t
+        jmp  idle, end                 ; the line went quiet: these bits are not real
+        in   5, i0, inv @t
+        mov  r2, crcl                  ; CRC up to here
+        mov  r3, crch
+        push rsr
+        jmp  byte
+end:    ldi  r0, 0xE3                  ; a good frame always leaves 0xDEBB20E3
+        ldih r0, 0x20
+        ldi  r1, 0xBB
+        ldih r1, 0xDE
+        xor  r2, r0
+        xor  r3, r1
+        or   r2, r3
+        jmp  z, good
+        ldi  r2, 1
+good:   push r2
+        irq
+        sync
+        jmp  hunt

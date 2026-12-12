@@ -1,0 +1,55 @@
+; CAN 2.0 transmitter, 500 kbit/s, with arbitration and acknowledge check.
+;   P0 = TXD   I0 = RXD of the transceiver (0 = dominant)
+; Queue in: number of bits (start bit to the last data bit), then these bits, highest first.
+;           tools/frames.py can_frame() builds them. The lane adds stuffing, CRC-15 and the end.
+; Queue out: 0 sent and acknowledged, 1 lost arbitration, 2 nobody acknowledged
+.equ BIT 120                 ; cycles per bit
+.equ CHECK BIT*3/4-6         ; cycles from the start of a bit to the check
+
+        cfg  period, BIT
+        cfg  bits, MSB + STUFF_SAME + 5
+        cfg  edge, 11<<2     ; bus free = 11 bit times without an edge
+        cfg  poly, 0x4CD1    ; 0x4599 mirrored
+        pin  p0=1
+        dir  p0=1
+next:   pull r0              ; number of bits
+free:   jmp  idle, go
+        jmp  free
+go:     jmp  !i0, free       ; quiet, but at 0: not free
+        clr  path+crc0
+        sync period
+        ldi  r2, 0           ; bits left in TSR
+
+bit:    subi r2, 1
+        jmp  nc, send
+        pull tsr
+        ldi  r2, 7
+send:   out  1 @t
+        ldi  r3, CHECK
+w1:     djnz r3, w1
+        jmp  collision, lost ; we sent 1, the bus shows 0: somebody has a more urgent message
+        djnz r0, bit
+
+        out  15, crc @t
+        out  0 @t            ; a stuffed bit may still be due
+        out  2, one, raw @t  ; delimiter, then leave the acknowledge bit open
+        ldi  r3, CHECK
+w2:     djnz r3, w2
+        ldi  r1, 0
+        jmp  !i0, acked
+        ldi  r1, 2
+acked:  out  8, one, raw @t  ; delimiter and end of frame
+        push r1
+        jmp  next
+
+lost:   pin  p0=1
+        ldi  r1, 1
+        push r1
+; throw away the rest of this message
+drain:  djnz r0, d1
+        jmp  next
+d1:     subi r2, 1
+        jmp  nc, drain
+        pull tsr
+        ldi  r2, 7
+        jmp  drain

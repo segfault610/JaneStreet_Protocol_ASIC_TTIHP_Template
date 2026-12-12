@@ -1,0 +1,20 @@
+; UART receiver, 8 data bits, no parity, 1 stop bit.
+;   I0 = RX          queue out: the received bytes
+; A byte with a bad stop bit is dropped and the lane raises its interrupt.
+.equ PERIOD 520
+.equ FRAC   213
+
+        cfg  period, PERIOD
+        cfg  frac, FRAC
+        cfg  phase, PERIOD/2      ; first tick in the middle of the start bit
+idle:   wait fall, i0, sync       ; start bit begins: line up the ticks with it
+        nop  @t
+        jmp  i0, idle             ; only a short spike, not a start bit
+        in   8 @t
+        nop  @t                   ; middle of the stop bit
+        jmp  !i0, bad
+        push rsr
+        jmp  idle
+bad:    irq
+        wait high, i0             ; wait until the line rests again
+        jmp  idle

@@ -1,0 +1,70 @@
+; I2C target that behaves like a small memory chip (24C02: 256 bytes), without any help from the
+; host. The bytes live in the shared data memory, where the host can read and write them too.
+;   P0 = SDA out (open drain)   I0 = SDA   I1 = SCL
+.equ ADDRESS 0x50
+.equ PAGE    4               ; data memory 0x400..0x4FF (receive queues of lanes 0 and 1)
+
+        cfg  bits, MSB
+        pin  p0=1
+        dir  p0=1
+        ldi  r2, 0
+        ldih r2, PAGE        ; r2 = memory pointer
+; ---- wait for START: SDA falls while SCL is high
+rest:   wait fall, i0
+        jmp  !i1, rest
+start:  wait low, i1
+        call byte
+        mov  r1, rsr
+        andi r1, 0xFE
+        cmpi r1, ADDRESS*2
+        jmp  nz, rest        ; not for us
+        call ack
+        mov  r1, rsr
+        andi r1, 1
+        jmp  nz, send
+; ---- controller writes: the first byte sets the pointer, the others are stored
+        call byte
+        mov  r2, rsr
+        ldih r2, PAGE
+        call ack
+store:  call byte
+        st   rsr, [r2], inc
+        ldih r2, PAGE        ; stay inside the 256 bytes
+        call ack
+        jmp  store
+; ---- controller reads
+send:   ld   tsr, [r2], inc
+        ldih r2, PAGE
+        ldi  r0, 8
+bit:    out  1
+        wait high, i1
+        wait low, i1
+        djnz r0, bit
+        pin  p0=1            ; release SDA and look at the answer
+        wait high, i1
+        in   1, i0
+        wait low, i1
+        mov  r1, rsr
+        andi r1, 1
+        jmp  nz, rest        ; not acknowledged: the controller has enough
+        jmp  send
+
+; ---- read 8 bits into RSR; a START or STOP in between leaves the transfer
+byte:   ldi  r0, 8
+next:   wait high, i1
+        in   1, i0
+        jmp  i0, one
+zero:   jmp  !i1, count
+        jmp  !i0, zero
+        jmp  rest            ; SDA rose while SCL is high: STOP
+one:    jmp  !i1, count
+        jmp  i0, one
+        jmp  start           ; SDA fell while SCL is high: START again
+count:  djnz r0, next
+        ret
+; ---- answer "acknowledged" for one clock
+ack:    pin  p0=0
+        wait high, i1
+        wait low, i1
+        pin  p0=1
+        ret

@@ -1,0 +1,223 @@
+; USB low-speed device (1.5 Mbit/s, needs a 60 MHz clock: one bit is 40 cycles).
+;   P0/I0 = D+   P1/I1 = D-      outside: 1.5 kOhm from D- to 3.3 V
+;
+; The lane does everything that must be fast: sync, NRZI, bit stuffing, CRC-5 and CRC-16,
+; address check, ACK / NAK within 3 bit times, sending a packet again until it is acknowledged.
+; The host computer does the slow part (descriptors), see tools/usb_keyboard.py.
+;
+; Queue in, always 11 bytes, one packet for the next IN request:
+;     endpoint (0 or 1) | 0xC3 DATA0 or 0x4B DATA1 | length 0..8 | 8 bytes
+; Queue out, events:
+;     0x00                              bus reset (the address is 0 again)
+;     0xD2                              the waiting IN packet was acknowledged
+;     0x2D SETUP or 0xE1 OUT | data PID | 10 bytes (data, CRC, padding) | 10 - bytes used | 0 good, 1 bad
+; The host writes the device address to data memory ADDR.
+.equ BUF  0x7F0              ; 16 bytes of data memory (end of the receive queue of lane 7)
+.equ ADDR BUF+15
+.equ SYNCED SYNC_BOTH + (10<<2)
+
+        cfg  period, 40
+        cfg  phase, 20
+        cfg  edge, SYNCED
+        cfg  bits, NRZI + DIFF + 6
+        pin  p0=0 p1=1                ; the idle level J, not driven yet
+        ldi  r2, BUF & 255
+        ldih r2, BUF >> 8             ; r2 = where the next byte of the IN packet goes
+        ldi  r3, 0                    ; r3 = what we are waiting for: 0 nothing, 1 ACK, or a token PID
+        jmp  reset
+
+; ==== between packets: collect the next IN packet, one byte per turn (less than one bit time)
+main:   jmp  i0, packet               ; D+ rises: a packet starts
+        jmp  i1, load
+        jmp  idle, reset              ; both lines low for a long time: bus reset
+        jmp  main
+load:   clr  path+flags               ; remember the idle level for the first bit
+        mov  r0, r2
+        andi r0, 15
+        cmpi r0, 11
+        jmp  z, main                  ; packet complete
+        jmp  txempty, main
+        pull r0
+        st   r0, [r2], inc
+        jmp  main
+
+reset:  ldi  r0, ADDR & 255
+        ldih r0, ADDR >> 8
+        ldi  r1, 0
+        st   r1, [r0]
+        push r1
+        wait high, i1
+        jmp  main
+
+; ==== a packet: look for the end of the sync pattern (zeros, then a one)
+packet: in   3, i0, raw @t            ; push old bits out of RSR
+hunt:   in   1, i0, raw @t
+        mov  r0, rsr
+        andi r0, 0xF0
+        cmpi r0, 0x80
+        jmp  z, found
+        jmp  idle, main               ; nothing but noise
+        jmp  hunt
+found:  clr  path
+        in   8 @t
+        clr  crc1                     ; the CRC starts after the PID; its polynomial is still unknown
+        mov  r1, rsr
+        cmpi r1, 0xD2
+        jmp  z, gotack
+        cmpi r1, 0xC3
+        jmp  z, data
+        cmpi r1, 0x4B
+        jmp  z, data
+        ldi  r3, 0
+        cmpi r1, 0x69                 ; IN
+        jmp  z, token
+        cmpi r1, 0xE1                 ; OUT
+        jmp  z, token
+        cmpi r1, 0x2D                 ; SETUP
+        jmp  z, token
+skip:   jmp  i0, skip                 ; not for us: wait for the end of the packet
+        jmp  i1, skip
+        wait high, i1
+        jmp  main
+
+; ==== the host acknowledged our packet: make room for the next one
+gotack: cmpi r3, 1
+        ldi  r3, 0
+        jmp  nz, skip
+        ldi  r2, BUF & 255
+        ldih r2, BUF >> 8
+        push r1
+        irq
+        jmp  skip
+
+; ==== token: 7 bits address, 4 bits endpoint, CRC-5
+token:  cfg  poly, 0x14
+        clr  crc1
+        in   8 @t
+        mov  r0, rsr                  ; address, lowest endpoint bit
+        in   8 @t
+        mov  r3, crcl
+        cmpi r3, 0x06                 ; what a good CRC-5 leaves
+        jmp  nz, drop
+        ldi  r3, ADDR & 255
+        ldih r3, ADDR >> 8
+        ld   r3, [r3]
+        xor  r0, r3                   ; 0 or 0x80 (endpoint 1) when the address is ours
+        jmp  z, mine
+        cmpi r0, 0x80
+        jmp  nz, drop
+        ldi  r0, 1
+mine:   cmpi r1, 0x69
+        jmp  z, reply
+        mov  r3, r1                   ; OUT or SETUP: the data packet comes next
+        cmpi r1, 0x2D
+        jmp  nz, skip
+        mov  r0, r2                   ; a new SETUP makes an old answer useless
+        andi r0, 15
+        cmpi r0, 11
+        jmp  nz, skip
+        ldi  r2, BUF & 255
+        ldih r2, BUF >> 8
+        jmp  skip
+drop:   ldi  r3, 0
+        jmp  skip
+
+; ==== IN: send the waiting packet, or NAK
+reply:  mov  r3, r2
+        andi r3, 15
+        cmpi r3, 11
+        jmp  nz, nak
+        ldi  r3, BUF & 255
+        ldih r3, BUF >> 8
+        ld   r1, [r3], inc
+        sub  r1, r0
+        jmp  nz, nak                  ; the packet is for the other endpoint
+        ld   r1, [r3], inc            ; PID
+        ld   r0, [r3], inc            ; length
+        cfg  poly, 0xA001
+        call begin
+        mov  tsr, r1
+        out  8 @t
+        clr  crc1
+        cmpi r0, 0
+        jmp  z, crc16
+bytes:  ld   tsr, [r3], inc
+        out  8 @t
+        djnz r0, bytes
+crc16:  out  15, crc, inv @t
+        out  1, crc, inv @t
+        call finish
+        ldi  r3, 1                    ; now the ACK must come
+        jmp  main
+nak:    ldi  r3, 0
+        ldi  r1, 0x5A
+        call begin
+        mov  tsr, r1
+        out  8 @t
+        call finish
+        jmp  main
+
+; ==== data packet after OUT or SETUP
+data:   cmpi r3, 2
+        jmp  c, skip                  ; nobody asked for it
+        cfg  poly, 0xA001
+        clr  crc1
+        push r3
+        push r1
+        ldi  r0, 10
+dbyte:  ldi  r1, 8
+dbit:   in   0 @t                     ; a stuffed bit, if one is due
+        nop  @t
+        jmp  i0, dok
+        jmp  !i1, deop                ; both lines low: end of packet
+dok:    in   1
+        djnz r1, dbit
+        cmpi r0, 0
+        jmp  z, dbyte                 ; longer than allowed: keep the first 10 bytes
+        push rsr
+        subi r0, 1
+        jmp  dbyte
+deop:   mov  r1, crcl
+        subi r1, 1                    ; a good CRC-16 leaves 0xB001
+        swp  r1, r1
+        cmpi r1, 0xB0
+        ldi  r3, 1
+        jmp  nz, dpad
+        jmp  stufferr, dpad
+        ldi  r1, 0xD2
+        call begin
+        mov  tsr, r1
+        out  8 @t
+        call finish
+        ldi  r3, 0
+dpad:   mov  r1, r0
+        jmp  z, dend
+dfill:  push r3
+        djnz r1, dfill
+dend:   push r0
+        push r3
+        irq
+        ldi  r3, 0
+        jmp  main
+
+; ==== wait for the end of the packet, then 2 bit times, take the bus, send the sync pattern
+begin:  jmp  i0, begin
+        jmp  i1, begin
+        wait high, i1
+        cfg  edge, 0                  ; do not lock to our own edges
+        sync period
+        nop  @t
+        pin  p0=0 p1=1 @t
+        dir  p0=1 p1=1
+        clr  path
+        out  7, zero @t
+        out  1, one @t
+        ret
+; ==== end of packet: 2 bits both low, 1 bit J, release
+finish: out  0 @t
+        pin  p0=0 p1=0 @t
+        nop  @t
+        pin  p1=1 @t
+        dir  p0=0 p1=0 @t
+        cfg  edge, SYNCED
+        ret
