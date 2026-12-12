@@ -131,6 +131,13 @@ module pg_lane (
   wire logic bit_end  = flush ? (!stuff_due || on_time)
                               : (bit_data && (bits_done + 4'd1 == n));
 
+  // The same decision as "go", for one kind of instruction each. The registers use these: "go" collects the
+  // conditions of all kinds and is the slowest signal of the lane.
+  wire logic alu_go  = is_alu  && on_time;
+  wire logic pull_go = is_pull && on_time && txq_valid;
+  wire logic push_go = is_push && on_time && rxq_ready;
+  wire logic mem_go  = is_mem  && mem_ack;
+
   logic go, done;
   always_comb begin
     go = 1'b0;
@@ -290,7 +297,7 @@ module pg_lane (
       .tx_quad(quad), .tx_flush(flush), .line_now(pin_out[0]), .tx_line, .tx_nib,
       .rx_en(is_in && bit_go), .rx_raw(raw), .rx_inv(is_in && arg[3]), .rx_quad(quad), .rx_flush(flush),
       .rx_pin(pin_in[is_in ? arg[1:0] : 2'd0]), .rx_nib(pin_in),
-      .tsr_load((is_pull && go && arg[2]) || (is_mem && go && !arg[8] && arg[2]) ||
+      .tsr_load((pull_go && arg[2]) || (mem_go && !arg[8] && arg[2]) ||
                 (movs_go && arg[7:4] == 4'd0)),
       .tsr_data(is_pull ? txq_data : is_mem ? mem_rdata : movs_src[7:0]),
       .crc_lo_load(movs_go && arg[7:4] == 4'd1),
@@ -306,8 +313,8 @@ module pg_lane (
   // ======================================================================================
   wire logic [15:0] store = arg[2] ? {8'd0, rsr} : r[arg[1:0]];
 
-  assign txq_pop   = is_pull && go;
-  assign rxq_push  = is_push && go;
+  assign txq_pop   = pull_go;
+  assign rxq_push  = push_go;
   assign rxq_data  = arg[6] ? store[15:8] : store[7:0];
   assign mem_req   = is_mem;
   assign mem_we    = arg[8];
@@ -321,10 +328,10 @@ module pg_lane (
   // ======================================================================================
   // State
   // ======================================================================================
-  wire logic res_wen = is_imm1 || (is_imm2 && instr[11:10] != 2'd3) || (is_alu && go) || is_djnz ||
+  wire logic res_wen = is_imm1 || (is_imm2 && instr[11:10] != 2'd3) || alu_go || is_djnz ||
                        (w_count && !w_timeout) ||
-                       (is_mem && go && arg[7]);                        // pointer + 1
-  wire logic        load_go   = ((is_pull && go) || (is_mem && go && !arg[8])) && !arg[2];
+                       (mem_go && arg[7]);                        // pointer + 1
+  wire logic        load_go   = (pull_go || (mem_go && !arg[8])) && !arg[2];
   wire logic [15:0] load_data = is_mem ? {8'd0, mem_rdata}
                               : arg[6] ? {txq_data, store[7:0]} : {8'd0, txq_data};
   wire logic tog_go  = misc_go && sub == pg_pkg::M_TOG;
@@ -383,7 +390,7 @@ module pg_lane (
         if (load_go && arg[1:0] == k[1:0])   r[k] <= load_data;
         else if (res_wen && ra == k[1:0])    r[k] <= res;
       end
-      if ((is_imm1 && instr[11]) || is_imm2 || (is_alu && go)) begin     // ldi, ldih keep the flags
+      if ((is_imm1 && instr[11]) || is_imm2 || alu_go) begin     // ldi, ldih keep the flags
         z <= (res == 16'd0);
         c <= res_c;
       end
@@ -411,7 +418,7 @@ module pg_lane (
       if (movs_go && arg[7:4] == 4'd4) phase  <= movs_src;
 
       // ---- pins ----
-      if (is_pin && go) begin
+      if (is_pin && on_time) begin
         if (arg[8]) pin_dir      <= (pin_dir      & ~arg[7:4]) | (arg[3:0] & arg[7:4]);
         else        pin_out[3:0] <= (pin_out[3:0] & ~arg[7:4]) | (arg[3:0] & arg[7:4]);
       end
