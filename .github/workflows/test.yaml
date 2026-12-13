@@ -6,6 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }} # without it the download sometimes hits a rate limit
       - name: One testbench per block
         run: make -C tb unit
       - name: Processor against its model
