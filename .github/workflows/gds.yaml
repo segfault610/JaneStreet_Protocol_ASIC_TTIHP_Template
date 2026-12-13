@@ -13,27 +13,19 @@ concurrency:
   group: gds-${{ github.ref }}
   cancel-in-progress: true
 
-# Routing this chip takes about 6 hours on GitHub, which is the limit of a job. So the layout is made on a PC with the same
-# Tiny Tapeout flow (see docs/physical-design.md) and stored in layout/. The contest rules allow this.
 jobs:
   gds:
     runs-on: ubuntu-26.04
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
-
-      # Fails when the RTL or the settings changed after the layout was made
-      - name: Does the layout belong to this code?
-        run: layout/sources.sh | diff layout/sources.sha256 -
-
-      - name: Submit GDS
-        uses: TinyTapeout/tt-gds-action/custom_gds@ttihp27a
         with:
-          pdk: ihp-sg13cmos5l
-          top_module: tt_um_segfault610_polyglot
-          gds_path: layout/tt_um_segfault610_polyglot.gds
-          lef_path: layout/tt_um_segfault610_polyglot.lef
-          verilog_path: layout/tt_um_segfault610_polyglot.v
+          submodules: recursive
+
+      - name: Build GDS
+        uses: TinyTapeout/tt-gds-action@ttihp27a
+        with:
+          pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
   precheck:
     needs: gds
@@ -42,35 +34,19 @@ jobs:
       - name: Run Tiny Tapeout Precheck
         uses: TinyTapeout/tt-gds-action/precheck@ttihp27a
 
-  # The steps of tt-gds-action/gl_test. That action cannot be used here: it needs the PDK version, which custom_gds does not store.
   gl_test:
+    needs: gds
     runs-on: ubuntu-26.04
     steps:
       - name: checkout repo
         uses: actions/checkout@v7
-
-      - name: Install the PDK
-        uses: TinyTapeout/ciel-action@v1
         with:
-          pdk_name: ihp-sg13cmos5l
-          pdk_version: e73adb4045731ddec21634146d536380057f6a26
-          pdk_root: /home/runner/pdk
+          submodules: recursive
 
-      - uses: actions/setup-python@v7
+      - name: GL test
+        uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
         with:
-          python-version: '3.11'
-
-      - name: Install cocotb and iverilog
-        run: |
-          pip install -r test/requirements.txt
-          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
-          sudo apt-get update && sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
-
-      - name: Run the system tests on the gates
-        run: |
-          cd tb/system
-          GATES=yes PDK_ROOT=/home/runner/pdk NETLIST=$GITHUB_WORKSPACE/layout/tt_um_segfault610_polyglot.v make
-          python -m cocotb_tools.check_results results.xml
+          test-dir: tb/system
 
   viewer:
     needs: gds
