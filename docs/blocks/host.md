@@ -71,3 +71,5 @@ pg.send(0, b"Hello")
 
 `tb/unit/tb_host.sv`: an SPI controller reads and writes everything, at the fastest clock and at a slow,
 odd one, and stops in the middle of a transfer. All system tests use the port as well.
+
+The details are in the [verification plan](../verification/host.md).

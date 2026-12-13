@@ -56,3 +56,5 @@ edge 2 to 3 cycles after it happened.
 ## How it is tested
 
 `tb/unit/tb_pinmux.sv`: 3000 random settings, compared with a second description of the rules.
+
+The details are in the [verification plan](../verification/pinmux.md).

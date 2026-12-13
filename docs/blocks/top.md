@@ -17,3 +17,7 @@ It holds three small things of its own:
 | ui3-7 | 5 protocol inputs |
 | uo2-7 | 6 protocol outputs |
 | uio0-7 | 8 protocol pins, both directions |
+
+## How it is tested
+
+Every system test uses the whole chip, see the [verification plan](../verification/system.md).

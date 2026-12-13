@@ -32,3 +32,5 @@ flip-flop. The price: one address per clock cycle, and the data comes one cycle 
 
 The system tests run in two versions: with the plain array (`make`) and with the factory's own model of
 the blocks (`make MACROS=1`). The gate-level tests use the factory's model too.
+
+The details are in the [verification plan](../verification/sram.md).

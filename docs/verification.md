@@ -15,6 +15,50 @@ flowchart BT
   classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
 ```
 
+## The verification plans
+
+Each block has its own plan. All plans have the same parts: what could go wrong, the test setup, a numbered list of rules, how we know that the test itself works, and what is *not*
+covered.
+
+| Plan | Method | Rules | Result |
+|---|---|---|---|
+| [Timebase](verification/timebase.md) | count every clock cycle + proof | TB-1 to TB-6 | pass |
+| [Bit path](verification/bitpath.md) | sender against receiver, published CRC values + proof | BP-1 to BP-7 | pass |
+| [Lane](verification/lane.md) | random programs against a model + planted bugs | LN-1 to LN-7 | pass, 21 of 21 bugs found |
+| [Queues](verification/queues.md) | random traffic from all sides + proof | QU-1 to QU-9 | pass |
+| [Memories](verification/sram.md) | same tests on three versions | ME-1 to ME-5 | pass |
+| [Pin map](verification/pinmux.md) | random settings against a second description | PM-1 to PM-6 | pass |
+| [Host port](verification/host.md) | SPI controller at two speeds | HP-1 to HP-8 | pass |
+| [Whole chip](verification/system.md) | models of real devices, on RTL and on gates | SY-1 to SY-11 | pass, 11 of 11 |
+
+## The order of the steps
+
+The fast tests come first, so a simple mistake is found in seconds and not after hours.
+
+```mermaid
+flowchart TD
+  c["Change in the RTL"]:::out --> u["1. Block tests<br/>seconds"]:::work
+  u --> l["2. Lockstep and planted bugs<br/>minutes"]:::work
+  l --> f["3. Proofs<br/>seconds"]:::work
+  f --> s["4. System tests on the RTL<br/>about 2 minutes"]:::work
+  s --> g["5. Layout<br/>hours"]:::work
+  g --> p["6. Tiny Tapeout precheck"]:::work
+  g --> t["7. System tests on the gates<br/>about 5 minutes"]:::work
+  p --> d{"All green?"}:::ctl
+  t --> d
+  d -->|yes| ok["Ready to submit"]:::ctl
+  d -->|no| c
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
+
+This is the order on a PC. GitHub checks every push with code again: steps 1 to 4 in the `test` action, steps 5 to 7 in the `gds` action. Both start at the same time.
+
+**A step passes only if** the simulator finishes, the testbench itself says PASS, and no check failed. A test that stops early counts as failed.
+
+## All methods
+
 | What | How | Run it |
 |---|---|---|
 | Block tests | one self-checking testbench per block, plain SystemVerilog | `make -C tb unit` |

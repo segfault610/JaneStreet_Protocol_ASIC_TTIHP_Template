@@ -65,3 +65,5 @@ is enough for this.
 * `tb/unit/tb_timebase.sv`: distances for many settings, the fraction, sync, edges.
 * `tb/formal/fv_timebase.sv`: a proof for **all** settings: a sync gives a tick after exactly PHASE
   cycles, ticks never stop, and only one edge per tick is used.
+
+The details are in the [verification plan](../verification/timebase.md).

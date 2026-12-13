@@ -77,3 +77,5 @@ the same subtractor that checks for full and empty. An earlier version had one s
 
 `tb/unit/tb_queues.sv` moves random bytes through all queues at the same time, keeps its own copy of
 every queue and compares. It also measures the longest wait for the memory.
+
+The details are in the [verification plan](../verification/queues.md).

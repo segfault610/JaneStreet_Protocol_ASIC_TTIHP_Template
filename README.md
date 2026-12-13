@@ -87,6 +87,7 @@ python3 tools/pgasm.py programs/uart_tx.pga     # assemble a program
 | [Instruction set](docs/isa.md) | every instruction and its encoding |
 | [Programs](docs/programs.md) | the protocols, and how to write your own |
 | [Verification](docs/verification.md) | how it is tested, and what is not tested |
+| Verification plans | [timebase](docs/verification/timebase.md), [bit path](docs/verification/bitpath.md), [lane](docs/verification/lane.md), [queues](docs/verification/queues.md), [memories](docs/verification/sram.md), [pin map](docs/verification/pinmux.md), [host port](docs/verification/host.md), [whole chip](docs/verification/system.md) |
 | [Layout](docs/physical-design.md) | from RTL to the drawing of the chip |
 | [FPGA](docs/fpga.md) | the prototype on real hardware |
 | [Credits](docs/credits.md) | AI use, files from others, tools |

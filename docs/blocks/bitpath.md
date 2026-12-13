@@ -70,3 +70,5 @@ does nothing otherwise. `in 0` does the same for the receiver.
   values of four CRCs.
 * `tb/formal/fv_bitpath.sv`: a proof that the receiver gets every bit back, for **every** polynomial,
   stuffing rule, line code and data, and that the stuffing rule always holds on the line.
+
+The details are in the [verification plan](../verification/bitpath.md).

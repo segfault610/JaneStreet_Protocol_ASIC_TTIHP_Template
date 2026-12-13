@@ -106,3 +106,5 @@ the same cycle. They share one 16-bit adder.
   programs run on both, and all registers, flags and outputs are compared in every clock cycle.
 * **Mutation check** (`tb/lane/mutate.py`): puts 21 different bugs into the RTL, one after the other.
   The lockstep test must find each of them.
+
+The details are in the [verification plan](../verification/lane.md).
