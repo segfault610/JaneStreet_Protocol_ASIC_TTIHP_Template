@@ -42,6 +42,8 @@ Ethernet). Never connect the chip pins directly to an Ethernet cable.
 
 ## Write your own
 
+**The step-by-step guide is [Teach the chip a new protocol](new-protocol.md).** In short:
+
 1. Draw the signal on paper. Mark the moments when something must happen. The distance is your PERIOD.
 2. Write one instruction with `@t` per moment. Everything between two ticks must fit into PERIOD cycles.
 3. Run it in simulation: copy one of the tests in `tb/system/test_protocols.py`. The shortest one is `uart`.

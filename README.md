@@ -94,7 +94,8 @@ python3 tools/pgasm.py programs/uart_tx.pga     # assemble a program
 | [Architecture](docs/architecture.md) | the big picture and the main ideas |
 | Blocks | [timebase](docs/blocks/timebase.md), [bit path](docs/blocks/bitpath.md), [lane](docs/blocks/lane.md), [queues](docs/blocks/queues.md), [memories](docs/blocks/sram.md), [pin map](docs/blocks/pinmux.md), [host port](docs/blocks/host.md), [top level](docs/blocks/top.md) |
 | [Instruction set](docs/isa.md) | every instruction and its encoding |
-| [Programs](docs/programs.md) | the protocols, and how to write your own |
+| [**New protocol**](docs/new-protocol.md) | teach the chip a protocol of your own, step by step |
+| [Programs](docs/programs.md) | the protocols that are there already |
 | [Verification](docs/verification.md) | how it is tested, and what is not tested |
 | Verification plans | [timebase](docs/verification/timebase.md), [bit path](docs/verification/bitpath.md), [lane](docs/verification/lane.md), [queues](docs/verification/queues.md), [memories](docs/verification/sram.md), [pin map](docs/verification/pinmux.md), [host port](docs/verification/host.md), [whole chip](docs/verification/system.md) |
 | [Layout](docs/physical-design.md) | from RTL to the drawing of the chip |

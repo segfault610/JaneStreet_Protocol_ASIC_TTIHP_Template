@@ -29,7 +29,7 @@ run and the pin change at the ticks.
 2. [Timebase](blocks/timebase.md), then `rtl/pg_timebase.sv` (70 lines) and its test `tb/unit/tb_timebase.sv`.
    It is the smallest block and the heart of the design.
 3. [Bit path](blocks/bitpath.md), [Lane](blocks/lane.md), [Queues](blocks/queues.md).
-4. [Instruction set](isa.md) and [The programs](programs.md). Change one and run its test.
+4. [Instruction set](isa.md) and [The programs](programs.md). Then [teach the chip a new protocol](new-protocol.md).
 5. [Verification](verification.md), [Layout](physical-design.md), [FPGA](fpga.md).
 
 ## SystemVerilog in this project, for Verilog readers

@@ -1,5 +1,7 @@
 # Instruction set
 
+This is the complete reference. To learn it with an example, read [Teach the chip a new protocol](new-protocol.md).
+
 One instruction is 16 bits and takes one clock cycle (plus the time it waits). Programs are text files,
 `tools/pgasm.py` turns them into numbers. A program has room for 256 words.
 
@@ -19,10 +21,10 @@ label:  ldi  r0, 5     ; everything after ; is a comment
 | Extra | Meaning |
 |---|---|
 | `@t` | wait for the next tick, then act |
-| `side 0`, `side 1`, `side t` | in the same cycle set the clock pin CK to 0, to 1, or toggle it |
+| `side 0`, `side 1`, `side toggle` | in the same cycle set the clock pin CK to 0, to 1, or toggle it |
 
-Both work with: `nop halt ret sync irq sig clr tog pin dir out in wait`, the register operations, `mov` to a
-special register, `pull` and `push`. `djnz` accepts `side` but not `@t`.
+Both work with: `nop halt ret sync irq sig clr tog pin dir out in wait`, the operations between registers (`mov add sub and or xor shr swp`), `mov` to a
+special register, `pull` and `push`. Instructions with a number (`ldi`, `addi`, ...), `jmp`, `call` and `cfg` accept neither. `djnz` accepts `side` but not `@t`.
 
 ## Pins
 

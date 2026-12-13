@@ -74,7 +74,7 @@ While a lane waits, its memory is not clocked. That saves power.
 ## Pins
 
 A lane has four outputs P0-P3 with a direction each, a clock output CK, and four inputs I0-I3. Many
-instructions can change CK at the same time as they do their work (`side 0`, `side 1`, `side t`). This
+instructions can change CK at the same time as they do their work (`side 0`, `side 1`, `side toggle`). This
 is why SPI needs only two instructions per bit.
 
 ## The deadline check
