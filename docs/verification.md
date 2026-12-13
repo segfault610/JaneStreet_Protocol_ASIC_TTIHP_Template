@@ -3,7 +3,17 @@
 The question is always: how do we know that a test would notice a mistake? So there are several kinds of tests
 that work in different ways.
 
-![Overview](img/verification.svg)
+```mermaid
+flowchart BT
+  u["Block tests<br/>tb/unit, one per block"]:::work --> s["System tests<br/>11 tests with models<br/>of real devices"]:::work
+  l["Lockstep<br/>random programs,<br/>RTL = model in every cycle"]:::work --> s
+  f["Proofs<br/>for all inputs"]:::ctl --> s
+  m["Mutation check<br/>21 planted bugs,<br/>all must be found"]:::ctl -.->|tests the test| l
+  s --> g["Gate level<br/>same system tests on<br/>the netlist of the layout"]:::work
+  s --> h["FPGA<br/>real hardware, 60 MHz"]:::work
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+```
 
 | What | How | Run it |
 |---|---|---|

@@ -2,7 +2,27 @@
 
 The chip RTL runs unchanged on a Chameleon96 board (Intel Cyclone V with two ARM cores) at 60 MHz.
 
-![Setup](img/fpga.svg)
+```mermaid
+flowchart TD
+  pc["Your PC<br/>run_board.py, polyglot.py"]:::out
+  subgraph board["Chameleon96 board"]
+    linux["Linux on the ARM cores<br/>pgbridge"]:::work
+    subgraph fpga["FPGA, 60 MHz"]
+      reg["Registers<br/>at 0xFF230000"]:::store
+      spi["SPI sender"]:::work
+      chip["The chip RTL,<br/>unchanged"]:::work
+      wires["Wires with pull-ups:<br/>lanes talk to each other"]:::work
+    end
+  end
+  pc <-->|ssh| linux
+  linux <-->|bridge| reg
+  reg --> spi
+  spi <-->|host port| chip
+  chip <-->|pins| wires
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 The harness `fpga/rtl/polyglot_harness.sv` adds three things around the chip: registers that Linux can reach, an SPI
 sender for the host port, and wires with pull-ups between the pins. Pins uio0-uio1 and uio2-uio3 are tied together,

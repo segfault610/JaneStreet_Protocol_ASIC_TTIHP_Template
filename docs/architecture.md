@@ -14,7 +14,33 @@ side of one protocol, and its instructions can wait for an exact clock cycle.
 
 ## The whole chip
 
-![Architecture](img/architecture.svg)
+```mermaid
+flowchart TD
+  computer["Computer<br/>(RP2350 on the board)"]:::out
+  subgraph chip["Polyglot chip"]
+    host["Host port<br/>SPI target, registers"]:::ctl
+    queues["Queues<br/>2048 bytes, 16 queues"]:::store
+    subgraph lanes["8 lanes, all the same"]
+      direction LR
+      l0["Lane 0<br/>program memory,<br/>processor, timebase,<br/>bit path"]:::work
+      l1["Lane 1"]:::work
+      l7["... Lane 7"]:::work
+    end
+    mux["Pin map<br/>any lane to any pin"]:::ctl
+  end
+  wires["Wires to the outside<br/>UART, SPI, I2C, CAN,<br/>USB, Ethernet, ..."]:::out
+  computer <-->|"SPI + interrupt"| host
+  host -.->|programs| lanes
+  host <-->|data| queues
+  queues <-->|bytes| lanes
+  lanes <-->|"5 outputs, 4 inputs<br/>per lane"| mux
+  mux <-->|"19 pins"| wires
+  host -.->|settings| mux
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 Colours in all diagrams: blue does work, yellow stores something, green is settings and control, grey
 is outside of the block.
@@ -32,7 +58,14 @@ is outside of the block.
 
 ## From a text file to a signal
 
-![Program flow](img/program_flow.svg)
+```mermaid
+flowchart LR
+  a["uart_tx.pga<br/>a text file you write"]:::store --> b["pgasm.py<br/>assembler"]:::work --> c["16-bit words"]:::store --> d["polyglot.py<br/>driver on the computer"]:::work
+  d -->|SPI| e["program memory<br/>of one lane"]:::store --> f["lane runs it<br/>one instruction per clock"]:::work --> g["signal on a pin"]:::out
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 A UART transmitter is nine instructions. This is the complete program:
 
@@ -49,9 +82,15 @@ next:   pull tsr             ; wait for a byte from the computer
 ```
 
 `@t` means *wait for the next tick*. The ticks come from the timebase, one per bit. The pin changes
-exactly on the red lines, no matter how long the instructions in between take:
+exactly at the ticks (`^`), no matter how long the instructions in between take:
 
-![UART waveform](img/wave_uart.svg)
+```
+bit                  start   0     1     0     1     0     0     1     0   stop
+TX pin        ──────┐           ┌─────┐     ┌─────┐           ┌─────┐     ┌───────────
+                    └───────────┘     └─────┘     └───────────┘     └─────┘
+tick                ^     ^     ^     ^     ^     ^     ^     ^     ^     ^     ^
+instruction   pull  pin   |---------------- out 8 @t -----------------|   pin
+```
 
 ## Four ideas that make it different
 

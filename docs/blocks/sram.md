@@ -2,7 +2,16 @@
 
 **Job:** hide where the memory comes from.
 
-![SRAM](../img/sram.svg)
+```mermaid
+flowchart LR
+  user["lane or queues<br/>address, data, write?"]:::out --> wrap["pg_imem / pg_dmem<br/>one wrapper, two versions"]:::work
+  wrap -->|normal| a["Chip: IHP SRAM macro<br/>(ready-made block)"]:::store
+  wrap -->|PG_GENERIC_SRAM defined| b["FPGA and fast simulation:<br/>plain Verilog array"]:::store
+  wrap -->|"data, one cycle later"| user
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 | Wrapper | Size | SRAM block of the IHP process | How many |
 |---|---|---|---|

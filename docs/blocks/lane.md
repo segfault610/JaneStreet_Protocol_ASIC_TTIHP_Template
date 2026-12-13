@@ -2,11 +2,58 @@
 
 **Job:** run one program. One lane plays one side of one protocol.
 
-![Lane](../img/lane.svg)
+```mermaid
+flowchart LR
+  inp["from the pin map<br/>I0-I3"]:::out
+  prog["Program memory<br/>256 x 16 bit"]:::store
+  time["Timebase<br/>gives the tick"]:::work
+  ctl["Control<br/>which instruction,<br/>act now or wait?"]:::ctl
+  dead["Deadline check<br/>MISSED flag"]:::ctl
+  regs["Registers<br/>r0 r1 r2 r3, flags z c f"]:::store
+  alu["Arithmetic<br/>one adder for everything"]:::work
+  bits["Bit path<br/>TSR, RSR, CRC,<br/>stuffing, NRZI"]:::work
+  pins["Pin registers<br/>P0-P3, CK, directions"]:::store
+  out["to the pin map"]:::out
+  q["Queues<br/>and data memory"]:::out
+  prog -->|instruction| ctl
+  ctl -->|next address| prog
+  time ==>|tick| ctl
+  time ==>|tick| dead
+  ctl -.-> dead
+  ctl --> regs
+  regs <--> alu
+  ctl -->|one bit now| bits
+  ctl -->|"pin, tog, side"| pins
+  bits --> pins --> out
+  inp --> bits
+  inp -->|edges| time
+  inp -->|"wait, jmp"| ctl
+  regs <--> q
+  bits <--> q
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 ## What happens in one clock cycle
 
-![Cycle](../img/lane_cycle.svg)
+```mermaid
+flowchart TD
+  s["New clock cycle:<br/>look at the instruction"]:::out --> t{"Marked @t?"}:::ctl
+  t -->|yes| k{"Is the tick now?"}:::ctl
+  t -->|no| r{"Can it act?<br/>(queue has data, pin has<br/>the right level, ...)"}:::ctl
+  k -->|yes| r
+  k -->|no| w["Wait.<br/>Same instruction next cycle,<br/>program memory sleeps"]:::work
+  r -->|yes| a["Act:<br/>change registers and pins"]:::work
+  r -->|no| w
+  a --> m{"Last bit of OUT n / IN n,<br/>or any other instruction?"}:::ctl
+  m -->|yes| n["Read the next instruction<br/>from the program memory"]:::work
+  m -->|"no, more bits"| w
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 There is no pipeline that the programmer must think about. The program memory has a register at its
 output, and that register *is* the instruction register. While an instruction acts, the address of the
@@ -32,7 +79,13 @@ is why SPI needs only two instructions per bit.
 
 ## The deadline check
 
-![Timebase](../img/wave_uart.svg)
+```
+bit                  start   0     1     0     1     0     0     1     0   stop
+TX pin        ──────┐           ┌─────┐     ┌─────┐           ┌─────┐     ┌───────────
+                    └───────────┘     └─────┘     └───────────┘     └─────┘
+tick                ^     ^     ^     ^     ^     ^     ^     ^     ^     ^     ^
+instruction   pull  pin   |---------------- out 8 @t -----------------|   pin
+```
 
 A lane is *armed* after an instruction used a tick. If the next tick passes and no instruction used it,
 the program was too slow and the MISSED flag turns on. Waiting on purpose is not a mistake: `wait`,

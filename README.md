@@ -4,7 +4,33 @@ Polyglot is an entry for the [Jane Street x Tiny Tapeout protocol emulator compe
 It speaks UART, SPI, I2C, CAN, USB and Ethernet. **None of them is built into the chip.** Each protocol is a small text file that is loaded after
 power-up. A protocol that nobody asked for yet needs a new text file, not a new chip.
 
-![Architecture](docs/img/architecture.svg)
+```mermaid
+flowchart TD
+  computer["Computer<br/>(RP2350 on the board)"]:::out
+  subgraph chip["Polyglot chip"]
+    host["Host port<br/>SPI target, registers"]:::ctl
+    queues["Queues<br/>2048 bytes, 16 queues"]:::store
+    subgraph lanes["8 lanes, all the same"]
+      direction LR
+      l0["Lane 0<br/>program memory,<br/>processor, timebase,<br/>bit path"]:::work
+      l1["Lane 1"]:::work
+      l7["... Lane 7"]:::work
+    end
+    mux["Pin map<br/>any lane to any pin"]:::ctl
+  end
+  wires["Wires to the outside<br/>UART, SPI, I2C, CAN,<br/>USB, Ethernet, ..."]:::out
+  computer <-->|"SPI + interrupt"| host
+  host -.->|programs| lanes
+  host <-->|data| queues
+  queues <-->|bytes| lanes
+  lanes <-->|"5 outputs, 4 inputs<br/>per lane"| mux
+  mux <-->|"19 pins"| wires
+  host -.->|settings| mux
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 Eight tiny processors, called lanes, run one program each. An instruction can wait for an exact clock cycle, so the pins change
 exactly on time. New here? Read [Start here](docs/start-here.md).
@@ -75,6 +101,6 @@ python3 tools/pgasm.py programs/uart_tx.pga     # assemble a program
 | `tb` | tests: `unit`, `lane`, `formal`, `system` |
 | `fpga` | FPGA prototype |
 | `src` | layout settings |
-| `docs` | documentation, pictures in `docs/img` |
+| `docs` | documentation |
 
 License: Apache-2.0

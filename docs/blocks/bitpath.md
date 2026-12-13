@@ -4,11 +4,29 @@
 
 Sending:
 
-![Send](../img/bitpath_tx.svg)
+```mermaid
+flowchart LR
+  tsr["TSR<br/>8 bits to send"]:::store --> pick["pick the bit:<br/>TSR, CRC, 0 or 1"]:::work --> inv["invert?"]:::work --> st["run full?<br/>send the stuffed bit first"]:::work --> nz["NRZI?<br/>0 = change the line"]:::work --> pin["P0<br/>(P1 = opposite)"]:::out
+  crc["CRC register<br/>up to 32 bits"]:::store <-->|"data bits in, CRC out"| pick
+  run["run counter"]:::store <--> st
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 Receiving:
 
-![Receive](../img/bitpath_rx.svg)
+```mermaid
+flowchart LR
+  pin["I0-I3"]:::out --> inv["invert?"]:::work --> nz["NRZI?<br/>same level = 1"]:::work --> un["run full?<br/>check and drop this bit"]:::work --> rsr["RSR<br/>last 8 bits"]:::store
+  un -->|data bits| crc["CRC register"]:::store
+  run["run counter"]:::store <--> un
+  un -->|wrong| err["stuffing error flag"]:::bad
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+  classDef bad fill:#fecaca,stroke:#475569,color:#0f172a
+```
 
 There is no protocol in this block, only settings.
 

@@ -15,7 +15,25 @@ It is a normal SPI target: mode 0, highest bit first, SCK up to a quarter of the
 
 ## One transfer
 
-![Transfer](../img/host.svg)
+```mermaid
+flowchart TD
+  idle["CS_n high:<br/>nothing to do"]:::out -->|CS_n low| cmd["Byte 0: command<br/>read or write, space, part"]:::work
+  cmd --> adr["Byte 1: address"]:::work
+  adr -->|read| fil["Filler byte (reads only)<br/>queues: the fill level"]:::work
+  adr -->|write| dat["Data bytes<br/>the address counts<br/>up by itself"]:::work
+  fil --> dat
+  dat -->|next byte| dat
+  dat -->|CS_n high| idle
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
+
+| Space | What it reaches |
+|---|---|
+| 0 | registers: run, interrupts, pin map, status |
+| 1 | program memory of one lane |
+| 2 | queues of one lane |
+| 3 | data memory |
 
 Command byte: `[7]` 1 = write, `[6:4]` space, `[3:0]` part (the lane, or the upper address bits of the
 data memory). While the command byte comes in, the chip already sends the interrupt flags.

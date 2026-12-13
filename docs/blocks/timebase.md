@@ -2,7 +2,20 @@
 
 **Job:** give the lane a *tick* at exact moments, for example once per bit.
 
-![Flowchart](../img/timebase.svg)
+```mermaid
+flowchart TD
+  s["Every clock cycle"]:::out --> a{"SYNC instruction, or<br/>first edge on I0<br/>since the last tick?"}:::ctl
+  a -->|yes| l["Counter = PHASE"]:::work
+  a -->|no| b{"Counter at 1?"}:::ctl
+  b -->|yes| t["TICK<br/>Counter = PERIOD<br/>add FRAC; on overflow<br/>the next period gets<br/>one extra cycle"]:::bad
+  b -->|no| c{"One extra cycle due?"}:::ctl
+  c -->|yes| x["Use up the extra cycle"]:::work
+  c -->|no| d["Counter - 1"]:::work
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef ctl fill:#dcfce7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+  classDef bad fill:#fecaca,stroke:#475569,color:#0f172a
+```
 
 ## Inputs and outputs
 
@@ -35,7 +48,13 @@ edge, and following that one would be wrong.
 
 The rule: **only the first edge after a tick counts.**
 
-![Manchester](../img/wave_manchester.svg)
+```
+bit                1         0         0         1         1         0
+line               ┌─────────┐    ┌────┐         ┌────┐    ┌─────────┐
+              ─────┘         └────┘    └─────────┘    └────┘         └────
+edge used?         yes       yes  no   yes       yes  no   yes       yes
+tick            ^         ^         ^         ^         ^         ^
+```
 
 PHASE is 3/4 of a bit here. The tick lands in the first half of the next bit, just before the good edge.
 The extra edge comes after the good one and before the tick, so it is ignored. One flip-flop (`blank`)

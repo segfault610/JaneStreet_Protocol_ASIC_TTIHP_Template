@@ -23,7 +23,7 @@ No code of these was used.
 
 ## Tools
 
-Icarus Verilog, cocotb, Verilator, Yosys, SymbiYosys, LibreLane with OpenROAD, KLayout, Magic, Netgen, Graphviz, Intel Quartus Lite (only
+Icarus Verilog, cocotb, Verilator, Yosys, SymbiYosys, LibreLane with OpenROAD, KLayout, Magic, Netgen, Mermaid, Intel Quartus Lite (only
 for the FPGA).
 
 ## Documents that describe the protocols

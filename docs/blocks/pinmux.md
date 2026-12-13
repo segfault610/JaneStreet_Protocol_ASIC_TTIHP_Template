@@ -2,7 +2,28 @@
 
 **Job:** connect any lane to any pin.
 
-![Pin map](../img/pinmux.svg)
+Output, one per chip pin (14 times):
+
+```mermaid
+flowchart LR
+  lo["all lane pins<br/>8 x (P0-P3, CK)"]:::out --> sel["choose lane and pin"]:::work --> mode["mode: off, normal,<br/>open drain, inverted"]:::work --> pad["uio0-7, uo2-7"]:::out
+  cfg["OUT_CFG byte"]:::store -.-> sel
+  cfg -.-> mode
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
+
+Input, one per lane input (32 times):
+
+```mermaid
+flowchart LR
+  pi["uio0-7, ui3-7,<br/>uo2, uo3"]:::out --> sync["two flip-flops<br/>(safe sampling)"]:::store --> s2["choose 1 of 16"]:::work --> li["I0-I3 of a lane"]:::out
+  c2["IN_CFG, 4 bits"]:::store -.-> s2
+  classDef work fill:#dbeafe,stroke:#475569,color:#0f172a
+  classDef store fill:#fef3c7,stroke:#475569,color:#0f172a
+  classDef out fill:#e5e7eb,stroke:#475569,color:#0f172a
+```
 
 ## Outputs
 
