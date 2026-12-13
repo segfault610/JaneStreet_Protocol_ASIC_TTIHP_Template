@@ -71,8 +71,9 @@ This is the order on a PC. GitHub checks every push with code again: steps 1 to 
 
 ## System tests
 
-The models of the devices are written from the protocol documents. They share no code with the chip programs, so a
-misunderstanding would show up as a difference.
+The models of the devices share no code with the chip programs, so a slip in one of them shows up as a difference. But the same AI
+assistant wrote both from its general knowledge of the protocols. The specifications were not opened for this project. A protocol rule
+that it remembers wrongly could be in both.
 
 | Test | Checks |
 |---|---|
@@ -115,4 +116,5 @@ We also put bugs into all three blocks to test the proofs. They failed, as they 
 ## What is not tested
 
 * No lane has been connected to a real device (a PC's USB port, an Ethernet switch, ...). The FPGA tests connect lanes to each other.
+* The programs and the device models have not been compared with the protocol specifications line by line.
 * Real silicon: input and output delays of the Tiny Tapeout multiplexer are assumed, not measured.

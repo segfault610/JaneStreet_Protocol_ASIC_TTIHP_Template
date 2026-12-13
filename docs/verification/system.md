@@ -14,8 +14,8 @@ Each block can be right and the chip still useless: a wrong wire between blocks,
 
 ## The test setup
 
-The testbench plays two roles at once. It is the computer that loads the programs, and it is the device at the other end of the cable. The device models are written from
-the protocol documents and share no code with the chip programs.
+The testbench plays two roles at once. It is the computer that loads the programs, and it is the device at the other end of the cable. The device models
+share no code with the chip programs. Both were written by the same AI assistant from its general knowledge of the protocols, not with the specifications open.
 
 ```mermaid
 flowchart LR
@@ -90,6 +90,8 @@ equal, and all simulations were run again.
 
 ## Not covered
 
-* No real device was connected yet. The models follow the documents, but real devices sometimes do not.
+* No real device was connected yet.
+* A protocol rule that was remembered wrongly could be in the program and in the device model, and then the test would still pass. Only the specifications or a real
+  device can find such a mistake.
 * USB and WS2812 were not run on the FPGA.
 * The gate-level simulation has no delays. Speed is checked by the timing analysis, see [layout](../physical-design.md).

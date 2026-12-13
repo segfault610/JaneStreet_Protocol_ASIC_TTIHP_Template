@@ -92,5 +92,5 @@ flowchart TD
 
 ## Not covered
 
-* The model and the RTL were made in the same project. A wrong idea about a *protocol* would be in both. The [whole chip tests](system.md) look for that.
+* The model and the RTL were made in the same project. A wrong idea about a *protocol* would be in both. The [whole chip tests](system.md) look for that, within [their limits](system.md#not-covered).
 * The count of instructions above was done by hand once. It is not part of the automatic run.
