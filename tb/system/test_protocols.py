@@ -1,5 +1,5 @@
-"""Every protocol program against a model of a real device. The models are written from the
-protocol documents and share no code with the chip programs."""
+"""Every protocol program against a model of a real device. The models share no code with the
+chip programs. Their limits: docs/verification/system.md."""
 import random
 
 import cocotb

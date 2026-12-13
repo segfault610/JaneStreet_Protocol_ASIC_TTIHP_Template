@@ -114,7 +114,7 @@ async def ethernet_rx(dut):
 
 # ---- CAN -------------------------------------------------------------------------------------
 def can_crc(bits):
-    """CRC-15 as drawn in the CAN document (shift left, 0x4599)."""
+    """CRC-15 of CAN, written the other way round than in the chip (shift left, 0x4599)."""
     crc = 0
     for b in bits:
         x = b ^ (crc >> 14 & 1)
@@ -356,7 +356,7 @@ class UsbHost:
 
     @staticmethod
     def crc(data_bits, width, poly):
-        """CRC as in the USB document, returned as bits in sending order."""
+        """CRC of USB (shift left), returned as bits in sending order."""
         r = (1 << width) - 1
         for b in data_bits:
             top = r >> (width - 1) & 1
