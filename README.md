@@ -35,6 +35,15 @@ flowchart TD
 Eight tiny processors, called lanes, run one program each. An instruction can wait for an exact clock cycle, so the pins change
 exactly on time. New here? Read [Start here](docs/start-here.md).
 
+## The finished layout
+
+[![Layout of the chip: eight program memories at the top and bottom edge, the data memory at the bottom right, logic in between](docs/layout.jpg)](https://segfault610.github.io/JaneStreet_Protocol_ASIC_TTIHP_Template/)
+
+This is the real drawing of the chip, 1.72 x 0.71 mm, made by the `gds` action. The eight small blocks at the edges are the program memories of the lanes. The large block at the bottom right is the
+data memory. Everything in between is logic.
+
+**[Open it in the 3D viewer](https://segfault610.github.io/JaneStreet_Protocol_ASIC_TTIHP_Template/)**, or [download the layout](https://segfault610.github.io/JaneStreet_Protocol_ASIC_TTIHP_Template/tinytapeout.oas) (OASIS format, opens in KLayout). [How it was made](docs/physical-design.md)
+
 ## What it can do
 
 | Protocol | Programs | Speed | Simulation | FPGA |
