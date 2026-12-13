@@ -1,7 +1,7 @@
 # Layout
 
 This page shows the way from the RTL to the drawing of the chip, and what we learned on the way. The process is IHP 130 nm CMOS5L. The tools are
-LibreLane 3.1 and OpenROAD, started by the Tiny Tapeout action in `.github/workflows/gds.yaml`.
+LibreLane 3.1 and OpenROAD, started by the Tiny Tapeout tools. The finished layout is in the folder `layout/`.
 
 ## The area
 
@@ -68,8 +68,33 @@ With the measured values (`LAYERS_RC` in `src/config.json`) the estimate agrees 
 | Wire length | 1.95 metres |
 | Estimated power | 15 mW |
 
-These are results of a run on a PC. The GitHub action runs the same steps. 131 signals switch more slowly than our own limit of 1.5 ns in the slow corner, and 4 cells drive
+131 signals switch more slowly than our own limit of 1.5 ns in the slow corner, and 4 cells drive
 a little more load than recommended. The timing above already includes this.
+
+## Why the layout is stored in this repository
+
+GitHub stops every job after 6 hours. The router needs 45 minutes on a PC with 16 threads, but 5 hours and 24 minutes on the two cores of GitHub. In our run
+there ([run 49010154859](https://github.com/segfault610/JaneStreet_Protocol_ASIC_TTIHP_Template/actions/runs/49010154859)) the layout was finished without timing
+errors after 5 hours and 42 minutes, then the job was stopped while it was drawing the preview picture. We compared the layout of that run with the one from the PC: they
+are identical, shape by shape.
+
+For this case the contest allows a layout made on a PC, submitted with Tiny Tapeout's custom GDS action. On every push with code, GitHub now
+
+1. checks that `layout/` was made from exactly this RTL and these settings (`layout/sources.sha256`),
+2. runs the Tiny Tapeout precheck on it,
+3. runs the system tests on its gates.
+
+After a change of the RTL, step 1 fails until a new layout is made. This takes about 1.5 hours and needs Docker and Python 3.11:
+
+```
+git clone https://github.com/TinyTapeout/tt-support-tools tt
+pip install -r tt/requirements.txt librelane==3.1.0rc1
+tt/tt_tool.py --create-user-config --pdk ihp-sg13cmos5l
+tt/tt_tool.py --harden --pdk ihp-sg13cmos5l
+N=tt_um_segfault610_polyglot; F=runs/wokwi/final
+cp $F/gds/$N.gds $F/lef/$N.lef layout/; cp $F/nl/$N.nl.v layout/$N.v
+layout/sources.sh > layout/sources.sha256
+```
 
 ## A false alarm, checked
 
